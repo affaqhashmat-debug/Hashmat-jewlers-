@@ -1,10 +1,14 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.net.Uri
+import android.provider.Settings
 import android.util.Log
 import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -42,14 +46,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -82,9 +89,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.example.R
@@ -97,7 +108,7 @@ import com.example.ui.theme.NumericTextStyle
 import com.example.util.formatPkr
 import com.example.util.formatTolaDecimal
 import com.example.viewmodel.ScannerUiState
-import java.nio.ByteBuffer
+import java.io.File
 import kotlin.math.roundToInt
 
 private const val TAG = "ScannerScreen"
@@ -107,12 +118,13 @@ fun ScannerScreen(
     scannerState: ScannerUiState,
     rates: DailyGoldRates?,
     onScanBitmap: (Bitmap, String) -> Unit,
-    onPickImageUri: (android.net.Uri, String) -> Unit,
+    onPickImageUri: (Uri, String) -> Unit,
     onClearResult: () -> Unit,
     onOpenDensityTester: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var targetMode by remember { mutableStateOf("Auto (24K / 21K)") }
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -120,11 +132,30 @@ fun ScannerScreen(
                 PackageManager.PERMISSION_GRANTED
         )
     }
+    var permissionDeniedOnce by remember { mutableStateOf(false) }
+    var pendingCaptureUri by remember { mutableStateOf<Uri?>(null) }
+
+    // Re-check camera permission whenever returning from system settings
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasCameraPermission = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasCameraPermission = granted
+        if (!granted) {
+            permissionDeniedOnce = true
+        }
     }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -132,6 +163,25 @@ fun ScannerScreen(
     ) { uri ->
         if (uri != null) {
             onPickImageUri(uri, targetMode)
+        }
+    }
+
+    val nativeCameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCaptureUri
+        if (success && uri != null) {
+            onPickImageUri(uri, targetMode)
+        }
+    }
+
+    fun launchNativeCamera() {
+        runCatching {
+            val uri = createTempCaptureUri(context)
+            pendingCaptureUri = uri
+            nativeCameraLauncher.launch(uri)
+        }.onFailure { e ->
+            Log.e(TAG, "Unable to launch native camera app", e)
         }
     }
 
@@ -161,11 +211,20 @@ fun ScannerScreen(
                     ) {
                         CameraAndPickerSection(
                             hasCameraPermission = hasCameraPermission,
+                            permissionDeniedOnce = permissionDeniedOnce,
                             isAnalyzing = scannerState is ScannerUiState.Analyzing,
                             onRequestCameraPermission = {
                                 cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                             },
+                            onOpenAppSettings = {
+                                val intent = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                )
+                                context.startActivity(intent)
+                            },
                             onCaptureBitmap = { bmp -> onScanBitmap(bmp, targetMode) },
+                            onLaunchSystemCamera = ::launchNativeCamera,
                             onOpenGallery = {
                                 photoPickerLauncher.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -195,11 +254,20 @@ fun ScannerScreen(
                 item {
                     CameraAndPickerSection(
                         hasCameraPermission = hasCameraPermission,
+                        permissionDeniedOnce = permissionDeniedOnce,
                         isAnalyzing = scannerState is ScannerUiState.Analyzing,
                         onRequestCameraPermission = {
                             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                         },
+                        onOpenAppSettings = {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            )
+                            context.startActivity(intent)
+                        },
                         onCaptureBitmap = { bmp -> onScanBitmap(bmp, targetMode) },
+                        onLaunchSystemCamera = ::launchNativeCamera,
                         onOpenGallery = {
                             photoPickerLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -267,17 +335,25 @@ private fun ScanModeHeader(
 @Composable
 private fun CameraAndPickerSection(
     hasCameraPermission: Boolean,
+    permissionDeniedOnce: Boolean,
     isAnalyzing: Boolean,
     onRequestCameraPermission: () -> Unit,
+    onOpenAppSettings: () -> Unit,
     onCaptureBitmap: (Bitmap) -> Unit,
+    onLaunchSystemCamera: () -> Unit,
     onOpenGallery: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var flashEnabled by remember { mutableStateOf(false) }
+    var useFrontCamera by remember { mutableStateOf(false) }
+    var hasMultipleCameras by remember { mutableStateOf(false) }
+    var hasFlash by remember { mutableStateOf(false) }
     var cameraControlRef by remember { mutableStateOf<Camera?>(null) }
     var imageCaptureRef by remember { mutableStateOf<ImageCapture?>(null) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+    var isCameraReady by remember { mutableStateOf(false) }
 
     Card(
         shape = MaterialTheme.shapes.extraLarge,
@@ -300,16 +376,37 @@ private fun CameraAndPickerSection(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
                                 ViewGroup.LayoutParams.MATCH_PARENT
                             )
+                            // COMPATIBLE uses TextureView so Compose LazyColumn/Crossfade never clips or blanks out
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                             scaleType = PreviewView.ScaleType.FILL_CENTER
                         }
                     }
 
-                    DisposableEffect(lifecycleOwner) {
+                    DisposableEffect(lifecycleOwner, useFrontCamera) {
+                        var disposed = false
+                        cameraError = null
+                        isCameraReady = false
                         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
                         val executor = ContextCompat.getMainExecutor(context)
+
                         val listener = Runnable {
+                            if (disposed) return@Runnable
                             try {
                                 val cameraProvider = cameraProviderFuture.get()
+                                val hasBack = cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)
+                                val hasFront = cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+                                hasMultipleCameras = hasBack && hasFront
+
+                                val selector = when {
+                                    useFrontCamera && hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
+                                    hasBack -> CameraSelector.DEFAULT_BACK_CAMERA
+                                    hasFront -> CameraSelector.DEFAULT_FRONT_CAMERA
+                                    else -> {
+                                        cameraError = "No camera hardware detected on this device. Use System Camera or Gallery below."
+                                        return@Runnable
+                                    }
+                                }
+
                                 val preview = Preview.Builder().build().also {
                                     it.surfaceProvider = previewView.surfaceProvider
                                 }
@@ -317,70 +414,150 @@ private fun CameraAndPickerSection(
                                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                                     .build()
                                 imageCaptureRef = capture
+
                                 cameraProvider.unbindAll()
                                 val camera = cameraProvider.bindToLifecycle(
                                     lifecycleOwner,
-                                    CameraSelector.DEFAULT_BACK_CAMERA,
+                                    selector,
                                     preview,
                                     capture
                                 )
                                 cameraControlRef = camera
+                                hasFlash = camera.cameraInfo.hasFlashUnit()
+                                flashEnabled = false
+                                isCameraReady = true
                             } catch (e: Exception) {
                                 Log.e(TAG, "CameraX bind failed", e)
+                                cameraError = e.localizedMessage
+                                    ?: "Unable to start live camera preview. Use System Camera or Gallery below."
                             }
                         }
+
                         cameraProviderFuture.addListener(listener, executor)
                         onDispose {
-                            runCatching { cameraProviderFuture.get().unbindAll() }
+                            disposed = true
+                            runCatching {
+                                if (cameraProviderFuture.isDone) {
+                                    cameraProviderFuture.get().unbindAll()
+                                }
+                            }
                         }
                     }
 
-                    AndroidView(
-                        factory = { previewView },
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    if (cameraError == null) {
+                        AndroidView(
+                            factory = { previewView },
+                            modifier = Modifier.fillMaxSize()
+                        )
 
-                    // Gold Inspection Reticle Overlay
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(180.dp)
-                            .border(
-                                width = 2.dp,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                                shape = RoundedCornerShape(18.dp)
-                            )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.CenterFocusStrong,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                        // Gold Inspection Reticle Overlay
+                        Box(
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .size(32.dp)
-                        )
-                    }
-
-                    // Flash button top-right
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0x88000000),
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp)
-                    ) {
-                        IconButton(
-                            onClick = {
-                                flashEnabled = !flashEnabled
-                                cameraControlRef?.cameraControl?.enableTorch(flashEnabled)
-                            },
-                            modifier = Modifier.testTag("toggle_flash_button")
+                                .size(180.dp)
+                                .border(
+                                    width = 2.dp,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                    shape = RoundedCornerShape(18.dp)
+                                )
                         ) {
                             Icon(
-                                imageVector = if (flashEnabled) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
-                                contentDescription = stringResource(id = R.string.cd_toggle_flash),
-                                tint = Color.White
+                                imageVector = Icons.Filled.CenterFocusStrong,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .size(32.dp)
                             )
+                        }
+
+                        // Camera Switch & Flash Controls
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (hasMultipleCameras) {
+                                Surface(shape = CircleShape, color = Color(0x88000000)) {
+                                    IconButton(
+                                        onClick = { useFrontCamera = !useFrontCamera },
+                                        modifier = Modifier.testTag("switch_camera_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Cameraswitch,
+                                            contentDescription = "Switch camera",
+                                            tint = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                            if (hasFlash) {
+                                Surface(shape = CircleShape, color = Color(0x88000000)) {
+                                    IconButton(
+                                        onClick = {
+                                            flashEnabled = !flashEnabled
+                                            cameraControlRef?.cameraControl?.enableTorch(flashEnabled)
+                                        },
+                                        modifier = Modifier.testTag("toggle_flash_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (flashEnabled) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
+                                            contentDescription = stringResource(id = R.string.cd_toggle_flash),
+                                            tint = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!isCameraReady) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color(0xAA000000)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text("Starting camera...", color = Color.White)
+                                }
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFF1A1610))
+                                .padding(20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = Icons.Filled.Warning,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = cameraError ?: "Camera unavailable",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFFEAE2D3),
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                OutlinedButton(onClick = onLaunchSystemCamera) {
+                                    Icon(
+                                        imageVector = Icons.Filled.PhotoCamera,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Use System Camera")
+                                }
+                            }
                         }
                     }
 
@@ -408,7 +585,11 @@ private fun CameraAndPickerSection(
                 ) {
                     Button(
                         onClick = {
-                            val capture = imageCaptureRef ?: return@Button
+                            val capture = imageCaptureRef
+                            if (capture == null || !isCameraReady) {
+                                onLaunchSystemCamera()
+                                return@Button
+                            }
                             capture.takePicture(
                                 ContextCompat.getMainExecutor(context),
                                 object : ImageCapture.OnImageCapturedCallback() {
@@ -417,11 +598,15 @@ private fun CameraAndPickerSection(
                                         image.close()
                                         if (bmp != null) {
                                             onCaptureBitmap(bmp)
+                                        } else {
+                                            cameraError = "Captured frame was empty. Try System Camera or Gallery."
                                         }
                                     }
 
                                     override fun onError(exception: ImageCaptureException) {
                                         Log.e(TAG, "Capture failed", exception)
+                                        cameraError = exception.localizedMessage
+                                            ?: "Capture failed. Try System Camera or Gallery."
                                     }
                                 }
                             )
@@ -437,7 +622,7 @@ private fun CameraAndPickerSection(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Scan Now")
+                        Text(if (cameraError == null) "Scan Now" else "System Cam")
                     }
 
                     OutlinedButton(
@@ -457,7 +642,7 @@ private fun CameraAndPickerSection(
                     }
                 }
             } else {
-                // Permission not granted yet -> offer Camera permission + Zero-Permission Photo Picker
+                // Permission not granted yet -> offer Camera permission, System Camera fallback, & Zero-Permission Photo Picker
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -486,15 +671,21 @@ private fun CameraAndPickerSection(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Live Camera or Gallery Photo",
+                                text = if (permissionDeniedOnce) "Camera Permission Needed" else "Live Camera or Gallery Photo",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color.White
+                                color = Color.White,
+                                textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Grant camera access to scan 24K & 21K gold live, or pick any photo without camera permission.",
+                                text = if (permissionDeniedOnce) {
+                                    "Allow Camera in App Settings, or use System Camera / Pick Photo without permission."
+                                } else {
+                                    "Grant camera access to scan 24K & 21K gold live, or pick any photo without camera permission."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFDCD3C0)
+                                color = Color(0xFFDCD3C0),
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -507,18 +698,20 @@ private fun CameraAndPickerSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
-                        onClick = onRequestCameraPermission,
+                        onClick = {
+                            if (permissionDeniedOnce) onOpenAppSettings() else onRequestCameraPermission()
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("enable_camera_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.CameraAlt,
+                            imageVector = if (permissionDeniedOnce) Icons.Filled.Settings else Icons.Filled.CameraAlt,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Enable Camera")
+                        Text(if (permissionDeniedOnce) "App Settings" else "Enable Camera")
                     }
 
                     OutlinedButton(
@@ -535,6 +728,23 @@ private fun CameraAndPickerSection(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Pick Photo")
                     }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = onLaunchSystemCamera,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("system_camera_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PhotoCamera,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Open System Camera App")
                 }
             }
         }
@@ -909,10 +1119,7 @@ private fun OpticalScannerNoticeCard() {
 
 private fun imageProxyToBitmap(image: ImageProxy): Bitmap? {
     return try {
-        val buffer: ByteBuffer = image.planes[0].buffer
-        val bytes = ByteArray(buffer.remaining())
-        buffer.get(bytes)
-        val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val raw = image.toBitmap()
         val rotation = image.imageInfo.rotationDegrees
         if (rotation != 0) {
             val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
@@ -924,4 +1131,14 @@ private fun imageProxyToBitmap(image: ImageProxy): Bitmap? {
         Log.e(TAG, "Failed converting ImageProxy to Bitmap", e)
         null
     }
+}
+
+private fun createTempCaptureUri(context: Context): Uri {
+    val capturesDir = File(context.cacheDir, "captures").apply { mkdirs() }
+    val photoFile = File.createTempFile("gold_scan_", ".jpg", capturesDir)
+    return FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        photoFile
+    )
 }
