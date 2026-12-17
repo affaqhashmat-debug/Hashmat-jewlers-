@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Hashmat Jewelers</string>
+    <string name="brand_subtitle">Pakistan Bullion &amp; Sarafa Exchange</string>
+    <string name="nav_rates">Rates</string>
+    <string name="nav_scanner">Scanner</string>
+    <string name="nav_calculator">Calculator</string>
+    <string name="nav_facilities">Facilities</string>
+    <string name="cd_refresh_rates">Refresh Pakistan daily gold rates</string>
+    <string name="cd_share_rates">Share daily gold rate card</string>
+    <string name="cd_camera_capture">Capture gold photo for karat scan</string>
+    <string name="cd_pick_gallery">Pick gold photo from gallery</string>
+    <string name="cd_toggle_flash">Toggle camera flash</string>
+    <string name="cd_hero_bullion">Hashmat Jewelers 24K and 21K gold showcase</string>
+    <string name="cd_karat_guide">Comparison of 24K and 21K gold textures</string>
+    <string name="scanner_notice_title">On-Device Optical Karat Estimator</string>
+    <string name="scanner_notice_body">Analyzes surface gold hue, warmth, and metallic luster to estimate 24K vs 21K/22K/18K purity. Cloud AI hallmark verification requires Firebase; always confirm high-value trades with Specific Gravity or XRF testing.</string>
+</resources>
