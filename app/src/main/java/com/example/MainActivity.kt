@@ -22,14 +22,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CurrencyRupee
-import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.CurrencyRupee
+import androidx.compose.material.icons.outlined.Diamond
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +62,7 @@ import com.example.model.PakistanCity
 import com.example.model.ThemePreference
 import com.example.ui.components.HashmatBrandHeader
 import com.example.ui.screens.CalculatorScreen
+import com.example.ui.screens.DesignsScreen
 import com.example.ui.screens.FacilitiesScreen
 import com.example.ui.screens.RatesScreen
 import com.example.ui.screens.ScannerScreen
@@ -102,6 +105,9 @@ fun HashmatJewelersApp(viewModel: GoldViewModel) {
     val userSettings by viewModel.userSettings.collectAsStateWithLifecycle()
     val scanHistory by viewModel.scanHistory.collectAsStateWithLifecycle()
     val savedQuotes by viewModel.savedQuotes.collectAsStateWithLifecycle()
+    val wishlistIds by viewModel.wishlistIds.collectAsStateWithLifecycle()
+    val orderInquiries by viewModel.orderInquiries.collectAsStateWithLifecycle()
+    val calculatorPrefill by viewModel.calculatorPrefill.collectAsStateWithLifecycle()
 
     var currentDestination by rememberSaveable { mutableStateOf(AppDestination.RATES) }
     var showCityPicker by remember { mutableStateOf(false) }
@@ -121,7 +127,7 @@ fun HashmatJewelersApp(viewModel: GoldViewModel) {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, shareText)
         }
-        context.startActivity(Intent.createChooser(intent, "Share Hashmat Jewelers Gold Rates"))
+        context.startActivity(Intent.createChooser(intent, "Share Hashmat Zargari House Gold Rates"))
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -207,8 +213,21 @@ fun HashmatJewelersApp(viewModel: GoldViewModel) {
                                     onSelectUnit = viewModel::selectWeightUnit,
                                     onSelectCity = viewModel::selectCity,
                                     onSelectTrendDays = viewModel::selectTrendDays,
+                                    onOpenDesigns = { currentDestination = AppDestination.DESIGNS },
                                     onOpenScanner = { currentDestination = AppDestination.SCANNER },
                                     onOpenCalculator = { currentDestination = AppDestination.CALCULATOR }
+                                )
+
+                                AppDestination.DESIGNS -> DesignsScreen(
+                                    rates = currentRates,
+                                    wishlistIds = wishlistIds,
+                                    selectedCity = userSettings.selectedCity,
+                                    onToggleWishlist = viewModel::toggleWishlist,
+                                    onEstimateInCalculator = { design ->
+                                        viewModel.loadDesignIntoCalculator(design)
+                                        currentDestination = AppDestination.CALCULATOR
+                                    },
+                                    onSubmitOrderInquiry = viewModel::submitOrderInquiry
                                 )
 
                                 AppDestination.SCANNER -> ScannerScreen(
@@ -222,6 +241,7 @@ fun HashmatJewelersApp(viewModel: GoldViewModel) {
 
                                 AppDestination.CALCULATOR -> CalculatorScreen(
                                     rates = currentRates,
+                                    prefill = calculatorPrefill,
                                     onSaveQuote = viewModel::saveQuote
                                 )
 
@@ -230,12 +250,14 @@ fun HashmatJewelersApp(viewModel: GoldViewModel) {
                                     userSettings = userSettings,
                                     scanHistory = scanHistory,
                                     savedQuotes = savedQuotes,
+                                    orderInquiries = orderInquiries,
                                     onToggleCustomRate = viewModel::setCustomShopRate,
                                     onSelectTheme = viewModel::setThemePreference,
                                     onShareDailyRates = { shareDailyRates() },
                                     onDeleteScan = viewModel::deleteScan,
                                     onClearScans = viewModel::clearAllScans,
-                                    onDeleteQuote = viewModel::deleteQuote
+                                    onDeleteQuote = viewModel::deleteQuote,
+                                    onDeleteOrderInquiry = viewModel::deleteOrderInquiry
                                 )
                             }
                         }
@@ -291,7 +313,8 @@ fun HashmatJewelersApp(viewModel: GoldViewModel) {
 
 private fun destinationIcon(destination: AppDestination, selected: Boolean) = when (destination) {
     AppDestination.RATES -> if (selected) Icons.Filled.CurrencyRupee else Icons.Outlined.CurrencyRupee
+    AppDestination.DESIGNS -> if (selected) Icons.Filled.Diamond else Icons.Outlined.Diamond
     AppDestination.SCANNER -> if (selected) Icons.Filled.CameraAlt else Icons.Outlined.CameraAlt
     AppDestination.CALCULATOR -> if (selected) Icons.Filled.Calculate else Icons.Outlined.Calculate
-    AppDestination.FACILITIES -> if (selected) Icons.Filled.Build else Icons.Outlined.Build
+    AppDestination.FACILITIES -> if (selected) Icons.Filled.Storefront else Icons.Outlined.Storefront
 }

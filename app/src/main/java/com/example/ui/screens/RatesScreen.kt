@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CurrencyExchange
+import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.LocationCity
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Verified
@@ -78,6 +79,7 @@ fun RatesScreen(
     onSelectUnit: (WeightUnit) -> Unit,
     onSelectCity: (PakistanCity) -> Unit,
     onSelectTrendDays: (Int) -> Unit,
+    onOpenDesigns: () -> Unit,
     onOpenScanner: () -> Unit,
     onOpenCalculator: () -> Unit,
     modifier: Modifier = Modifier
@@ -114,6 +116,7 @@ fun RatesScreen(
                     item {
                         HeroBullionCard(
                             rates = uiState.rates,
+                            onOpenDesigns = onOpenDesigns,
                             onOpenScanner = onOpenScanner,
                             onOpenCalculator = onOpenCalculator
                         )
@@ -189,6 +192,7 @@ fun RatesScreen(
 @Composable
 private fun HeroBullionCard(
     rates: DailyGoldRates,
+    onOpenDesigns: () -> Unit,
     onOpenScanner: () -> Unit,
     onOpenCalculator: () -> Unit
 ) {
@@ -364,14 +368,31 @@ private fun HeroBullionCard(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = onOpenScanner,
+                        onClick = onOpenDesigns,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFE6B84C),
                             contentColor = Color(0xFF241900)
                         ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("hero_designs_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Diamond,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Designs", maxLines = 1)
+                    }
+
+                    OutlinedButton(
+                        onClick = onOpenScanner,
+                        border = BorderStroke(1.dp, Color(0x99FFE08D)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFE08D)),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("hero_scan_gold_button")
@@ -379,10 +400,10 @@ private fun HeroBullionCard(
                         Icon(
                             imageVector = Icons.Filled.CameraAlt,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Scan 24K / 21K")
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Scan 24K", maxLines = 1)
                     }
 
                     OutlinedButton(
@@ -396,10 +417,10 @@ private fun HeroBullionCard(
                         Icon(
                             imageVector = Icons.Filled.Calculate,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Gold Calc")
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Calc", maxLines = 1)
                     }
                 }
 
@@ -756,6 +777,34 @@ private fun SpotParityCard(rates: DailyGoldRates) {
                             fontSize = MaterialTheme.typography.titleMedium.fontSize,
                             fontWeight = FontWeight.Bold
                         )
+                    )
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        text = "Piece / Pasa Gold (999.9)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${formatPkr(rates.ratePerTola(KaratPurity.K24))} / Tola",
+                        style = NumericTextStyle.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "Rawa Gold (995)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${formatPkr(rates.rawa24kPerTola())} / Tola",
+                        style = NumericTextStyle.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
             }

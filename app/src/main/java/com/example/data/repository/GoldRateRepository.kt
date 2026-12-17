@@ -272,4 +272,53 @@ class GoldRateRepository(private val dao: GoldDao) {
     }
 
     suspend fun deleteQuote(id: Long) = dao.deleteQuote(id)
+
+    fun observeWishlistIds(): Flow<Set<String>> =
+        dao.observeWishlistIds().map { it.toSet() }
+
+    suspend fun toggleWishlist(designId: String, currentlySaved: Boolean) {
+        if (currentlySaved) {
+            dao.removeWishlist(designId)
+        } else {
+            dao.addWishlist(com.example.data.local.WishlistDesignEntity(designId, System.currentTimeMillis()))
+        }
+    }
+
+    fun observeOrderInquiries(): Flow<List<com.example.model.BespokeOrderInquiry>> =
+        dao.observeOrderInquiries().map { list ->
+            list.map { entity ->
+                com.example.model.BespokeOrderInquiry(
+                    id = entity.id,
+                    designName = entity.designName,
+                    sku = entity.sku,
+                    karat = KaratPurity.entries.firstOrNull { it.karat == entity.karat } ?: KaratPurity.K21,
+                    estimatedTotalPkr = entity.estimatedTotalPkr,
+                    customerName = entity.customerName,
+                    customerPhone = entity.customerPhone,
+                    preferredCity = PakistanCity.entries.firstOrNull { it.name == entity.preferredCity } ?: PakistanCity.KARACHI,
+                    sizeOrNotes = entity.sizeOrNotes,
+                    visitType = entity.visitType,
+                    createdAtMillis = entity.createdAtMillis
+                )
+            }
+        }
+
+    suspend fun saveOrderInquiry(inquiry: com.example.model.BespokeOrderInquiry): Long {
+        return dao.insertOrderInquiry(
+            com.example.data.local.OrderInquiryEntity(
+                designName = inquiry.designName,
+                sku = inquiry.sku,
+                karat = inquiry.karat.karat,
+                estimatedTotalPkr = inquiry.estimatedTotalPkr,
+                customerName = inquiry.customerName,
+                customerPhone = inquiry.customerPhone,
+                preferredCity = inquiry.preferredCity.name,
+                sizeOrNotes = inquiry.sizeOrNotes,
+                visitType = inquiry.visitType,
+                createdAtMillis = inquiry.createdAtMillis
+            )
+        )
+    }
+
+    suspend fun deleteOrderInquiry(id: Long) = dao.deleteOrderInquiry(id)
 }

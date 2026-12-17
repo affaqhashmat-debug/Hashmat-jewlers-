@@ -54,6 +54,27 @@ data class SavedQuoteEntity(
     val createdAtMillis: Long
 )
 
+@Entity(tableName = "wishlist_designs")
+data class WishlistDesignEntity(
+    @PrimaryKey val designId: String,
+    val addedAtMillis: Long
+)
+
+@Entity(tableName = "order_inquiries")
+data class OrderInquiryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val designName: String,
+    val sku: String,
+    val karat: Int,
+    val estimatedTotalPkr: Double,
+    val customerName: String,
+    val customerPhone: String,
+    val preferredCity: String,
+    val sizeOrNotes: String,
+    val visitType: String,
+    val createdAtMillis: Long
+)
+
 @Dao
 interface GoldDao {
     @Query("SELECT * FROM cached_rates WHERE id = 1")
@@ -82,11 +103,35 @@ interface GoldDao {
 
     @Query("DELETE FROM saved_quotes WHERE id = :id")
     suspend fun deleteQuote(id: Long)
+
+    @Query("SELECT designId FROM wishlist_designs")
+    fun observeWishlistIds(): Flow<List<String>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addWishlist(entity: WishlistDesignEntity)
+
+    @Query("DELETE FROM wishlist_designs WHERE designId = :designId")
+    suspend fun removeWishlist(designId: String)
+
+    @Query("SELECT * FROM order_inquiries ORDER BY createdAtMillis DESC LIMIT 30")
+    fun observeOrderInquiries(): Flow<List<OrderInquiryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrderInquiry(entity: OrderInquiryEntity): Long
+
+    @Query("DELETE FROM order_inquiries WHERE id = :id")
+    suspend fun deleteOrderInquiry(id: Long)
 }
 
 @Database(
-    entities = [CachedRateEntity::class, ScanHistoryEntity::class, SavedQuoteEntity::class],
-    version = 1,
+    entities = [
+        CachedRateEntity::class,
+        ScanHistoryEntity::class,
+        SavedQuoteEntity::class,
+        WishlistDesignEntity::class,
+        OrderInquiryEntity::class
+    ],
+    version = 2,
     exportSchema = false
 )
 abstract class GoldDatabase : RoomDatabase() {
@@ -102,7 +147,10 @@ abstract class GoldDatabase : RoomDatabase() {
                     context.applicationContext,
                     GoldDatabase::class.java,
                     "hashmat_jewelers.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .fallbackToDestructiveMigration(true)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.preferences.UserSettings
+import com.example.model.BespokeOrderInquiry
 import com.example.model.DailyGoldRates
 import com.example.model.GoldScanResult
 import com.example.model.KaratPurity
@@ -71,12 +72,14 @@ fun FacilitiesScreen(
     userSettings: UserSettings,
     scanHistory: List<GoldScanResult>,
     savedQuotes: List<SavedQuote>,
+    orderInquiries: List<BespokeOrderInquiry>,
     onToggleCustomRate: (Boolean, Double) -> Unit,
     onSelectTheme: (ThemePreference) -> Unit,
     onShareDailyRates: () -> Unit,
     onDeleteScan: (Long) -> Unit,
     onClearScans: () -> Unit,
     onDeleteQuote: (Long) -> Unit,
+    onDeleteOrderInquiry: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -92,11 +95,11 @@ fun FacilitiesScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "Hashmat Jewelers Facilities",
+                        text = "Hashmat Zargari House",
                         style = MaterialTheme.typography.headlineSmall
                     )
                     Text(
-                        text = "Specific gravity purity verification, Pakistan Zakat Nisab calculator, shop counter overrides & saved records.",
+                        text = "Specific gravity purity tester, Zakat Nisab calculator, bespoke bridal bookings, counter rates & hallmark guarantee.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -114,6 +117,7 @@ fun FacilitiesScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
+                            ZargariHouseGuaranteeCard()
                             SpecificGravityTesterCard()
                             ShopControlsCard(
                                 userSettings = userSettings,
@@ -130,14 +134,17 @@ fun FacilitiesScreen(
                             HistoryAndQuotesCard(
                                 scanHistory = scanHistory,
                                 savedQuotes = savedQuotes,
+                                orderInquiries = orderInquiries,
                                 onDeleteScan = onDeleteScan,
                                 onClearScans = onClearScans,
-                                onDeleteQuote = onDeleteQuote
+                                onDeleteQuote = onDeleteQuote,
+                                onDeleteOrderInquiry = onDeleteOrderInquiry
                             )
                         }
                     }
                 }
             } else {
+                item { ZargariHouseGuaranteeCard() }
                 item { SpecificGravityTesterCard() }
                 item { ZakatCalculatorCard(rates = rates) }
                 item {
@@ -152,9 +159,11 @@ fun FacilitiesScreen(
                     HistoryAndQuotesCard(
                         scanHistory = scanHistory,
                         savedQuotes = savedQuotes,
+                        orderInquiries = orderInquiries,
                         onDeleteScan = onDeleteScan,
                         onClearScans = onClearScans,
-                        onDeleteQuote = onDeleteQuote
+                        onDeleteQuote = onDeleteQuote,
+                        onDeleteOrderInquiry = onDeleteOrderInquiry
                     )
                 }
             }
@@ -439,7 +448,7 @@ private fun ShopControlsCard(
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Hashmat Jewelers Counter Settings", style = MaterialTheme.typography.titleMedium)
+                Text("Hashmat Zargari House Counter", style = MaterialTheme.typography.titleMedium)
             }
 
             Row(
@@ -450,7 +459,7 @@ private fun ShopControlsCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Custom Counter 24K Rate", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = "Override live market rate with Hashmat Jewelers local counter price per tola.",
+                        text = "Override live market rate with Hashmat Zargari House local counter price per tola.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -532,12 +541,48 @@ private fun ShopControlsCard(
 }
 
 @Composable
+private fun ZargariHouseGuaranteeCard() {
+    val goldColors = LocalGoldColors.current
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.Verified,
+                    contentDescription = null,
+                    tint = goldColors.bullish,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Zargari Hallmark & Exchange Promise", style = MaterialTheme.typography.titleMedium)
+            }
+            Text(
+                text = "• Certified 24K (999), 22K (916), 21K (875) & 18K (750) laser hallmarking.\n" +
+                    "• 100% pure gold value exchange & lifetime ultrasonic polish care.\n" +
+                    "• Bespoke bridal customization for Bangles, Haar, Rings & Jhumkas.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
 private fun HistoryAndQuotesCard(
     scanHistory: List<GoldScanResult>,
     savedQuotes: List<SavedQuote>,
+    orderInquiries: List<BespokeOrderInquiry>,
     onDeleteScan: (Long) -> Unit,
     onClearScans: () -> Unit,
-    onDeleteQuote: (Long) -> Unit
+    onDeleteQuote: (Long) -> Unit,
+    onDeleteOrderInquiry: (Long) -> Unit
 ) {
     Card(
         shape = MaterialTheme.shapes.large,
@@ -549,6 +594,43 @@ private fun HistoryAndQuotesCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Text("Custom Design Bookings (${orderInquiries.size})", style = MaterialTheme.typography.titleMedium)
+            if (orderInquiries.isEmpty()) {
+                Text(
+                    text = "No bespoke orders booked yet. Explore Bangles, Necklaces, Rings & Earrings in the Designs tab.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                orderInquiries.take(5).forEach { order ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${order.designName} (${order.karat.shortLabel})",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = "${order.customerName} • ${order.preferredCity.displayName} • ${formatPkr(order.estimatedTotalPkr)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        IconButton(onClick = { onDeleteOrderInquiry(order.id) }) {
+                            Icon(
+                                imageVector = Icons.Filled.DeleteOutline,
+                                contentDescription = "Delete order booking",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -558,7 +640,7 @@ private fun HistoryAndQuotesCard(
             }
             if (savedQuotes.isEmpty()) {
                 Text(
-                    text = "No saved customer estimates yet. Use the Calculator tab to save itemized quotes.",
+                    text = "No saved customer estimates yet. Use the Calc tab to save itemized quotes.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

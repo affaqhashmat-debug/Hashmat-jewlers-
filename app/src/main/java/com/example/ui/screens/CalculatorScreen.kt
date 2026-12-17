@@ -37,6 +37,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.model.CalculatorPrefill
 import com.example.model.DailyGoldRates
 import com.example.model.KaratPurity
 import com.example.model.SavedQuote
@@ -73,6 +75,7 @@ private enum class MakingMode(val label: String) {
 @Composable
 fun CalculatorScreen(
     rates: DailyGoldRates?,
+    prefill: CalculatorPrefill? = null,
     onSaveQuote: (SavedQuote) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -90,6 +93,23 @@ fun CalculatorScreen(
     var makingMode by remember { mutableStateOf(MakingMode.PER_GRAM) }
     var makingInputText by remember { mutableStateOf("1800") }
     var savedBannerVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(prefill?.requestId) {
+        if (prefill != null) {
+            selectedKarat = prefill.karat
+            quoteTitle = prefill.title
+            gramsText = String.format(Locale.US, "%.2f", prefill.weightGrams)
+            val (t, m, r) = splitGramsToTolaMashaRatti(prefill.weightGrams)
+            tolaText = t.toString()
+            mashaText = m.toString()
+            rattiText = r.toString()
+            stoneDeductionText = "0"
+            wastagePercent = prefill.wastagePercent
+            makingMode = MakingMode.PER_GRAM
+            makingInputText = prefill.makingPerGramPkr.toInt().toString()
+            savedBannerVisible = false
+        }
+    }
 
     val grossGrams = gramsText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
     val stoneGrams = stoneDeductionText.toDoubleOrNull()?.coerceAtLeast(0.0)?.coerceAtMost(grossGrams) ?: 0.0
@@ -244,7 +264,7 @@ fun CalculatorScreen(
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, text)
                                 }
-                                context.startActivity(Intent.createChooser(sendIntent, "Share Hashmat Jewelers Estimate"))
+                                context.startActivity(Intent.createChooser(sendIntent, "Share Hashmat Zargari House Estimate"))
                             },
                             modifier = Modifier.weight(1f)
                         )
@@ -336,7 +356,7 @@ fun CalculatorScreen(
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, text)
                             }
-                            context.startActivity(Intent.createChooser(sendIntent, "Share Hashmat Jewelers Estimate"))
+                            context.startActivity(Intent.createChooser(sendIntent, "Share Hashmat Zargari House Estimate"))
                         }
                     )
                 }
@@ -555,7 +575,7 @@ private fun EstimateReceiptCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "HASHMAT JEWELERS ESTIMATE",
+                        text = "HASHMAT ZARGARI HOUSE ESTIMATE",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -691,7 +711,7 @@ private fun buildEstimateShareText(
     grandTotalPkr: Double
 ): String {
     return buildString {
-        appendLine("HASHMAT JEWELERS - Gold Estimate")
+        appendLine("HASHMAT ZARGARI HOUSE - Gold Estimate")
         appendLine("Item: $title (${karat.shortLabel})")
         appendLine("Net Weight: ${formatGrams(netGrams)} (${gramsToTolaMashaRattiText(netGrams)})")
         appendLine("Gold Value: ${formatPkr(goldCostPkr)}")

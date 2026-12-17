@@ -16,7 +16,10 @@ import com.example.data.preferences.UserSettings
 import com.example.data.repository.GoldRateRepository
 import com.example.data.scanner.GoldScanRepository
 import com.example.data.scanner.LocalOpticalGoldScanner
+import com.example.model.BespokeOrderInquiry
+import com.example.model.CalculatorPrefill
 import com.example.model.DailyGoldRates
+import com.example.model.GoldDesignItem
 import com.example.model.GoldScanResult
 import com.example.model.HistoricalRatePoint
 import com.example.model.PakistanCity
@@ -79,6 +82,21 @@ class GoldViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = emptyList()
     )
 
+    val wishlistIds: StateFlow<Set<String>> = rateRepository.observeWishlistIds().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptySet()
+    )
+
+    val orderInquiries: StateFlow<List<BespokeOrderInquiry>> = rateRepository.observeOrderInquiries().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
+    )
+
+    private val _calculatorPrefill = MutableStateFlow<CalculatorPrefill?>(null)
+    val calculatorPrefill: StateFlow<CalculatorPrefill?> = _calculatorPrefill.asStateFlow()
+
     private val _fetchedRates = MutableStateFlow<DailyGoldRates?>(null)
     private val _selectedUnit = MutableStateFlow(WeightUnit.TOLA)
     private val _trendDays = MutableStateFlow(7)
@@ -97,7 +115,7 @@ class GoldViewModel(application: Application) : AndroidViewModel(application) {
             val effectiveRates = if (settings.useCustomShopRate && settings.custom24kTolaPkr > 0.0) {
                 fetched.copy(
                     rate24kPerTolaPkr = settings.custom24kTolaPkr,
-                    sourceLabel = "Hashmat Jewelers Shop Rate",
+                    sourceLabel = "Hashmat Zargari House Shop Rate",
                     isCustomShopRate = true,
                     city = settings.selectedCity
                 )
@@ -251,6 +269,35 @@ class GoldViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteQuote(id: Long) {
         viewModelScope.launch {
             rateRepository.deleteQuote(id)
+        }
+    }
+
+    fun toggleWishlist(designId: String) {
+        viewModelScope.launch {
+            val currentlySaved = wishlistIds.value.contains(designId)
+            rateRepository.toggleWishlist(designId, currentlySaved)
+        }
+    }
+
+    fun loadDesignIntoCalculator(design: GoldDesignItem) {
+        _calculatorPrefill.value = CalculatorPrefill(
+            title = design.name,
+            karat = design.karat,
+            weightGrams = design.weightGrams,
+            wastagePercent = design.wastagePercent,
+            makingPerGramPkr = design.makingPerGramPkr
+        )
+    }
+
+    fun submitOrderInquiry(inquiry: BespokeOrderInquiry) {
+        viewModelScope.launch {
+            rateRepository.saveOrderInquiry(inquiry)
+        }
+    }
+
+    fun deleteOrderInquiry(id: Long) {
+        viewModelScope.launch {
+            rateRepository.deleteOrderInquiry(id)
         }
     }
 

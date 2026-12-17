@@ -115,11 +115,89 @@ data class DailyGoldRates(
     fun ratePerTola(karat: KaratPurity): Double = rateFor(karat, WeightUnit.TOLA)
     fun ratePer10Grams(karat: KaratPurity): Double = rateFor(karat, WeightUnit.TEN_GRAMS)
     fun ratePerGram(karat: KaratPurity): Double = rateFor(karat, WeightUnit.GRAM)
+
+    fun rawa24kPerTola(): Double = (ratePerTola(KaratPurity.K24) * 0.995).roundToLong().toDouble()
 }
 
 data class HistoricalRatePoint(
     val dayLabel: String,
     val rate24kTolaPkr: Double
+)
+
+enum class JewelryCategory(val label: String) {
+    ALL("All"),
+    BANGLES("Bangles"),
+    NECKLACE("Necklace"),
+    RINGS("Rings"),
+    EARRINGS("Earrings")
+}
+
+enum class JewelryCollection(val label: String, val tagline: String) {
+    SHAHI_BRIDAL("Shahi Bridal", "Heirloom Pakistani wedding haar, polki & heavy sets"),
+    ZARGARI_HERITAGE("Zargari Heritage", "Hand-carved kangan, jhumkas & traditional filigree"),
+    RICH_IN_GOLD("Rich in Gold", "Warm 21K & 22K everyday bangles, baliyaan & chains"),
+    NOOR_SOLITAIRE("Noor Solitaire", "Refined 18K & 21K engagement rings & tops")
+}
+
+data class GoldDesignItem(
+    val id: String,
+    val sku: String,
+    val name: String,
+    val traditionalTitle: String,
+    val category: JewelryCategory,
+    val collection: JewelryCollection,
+    val karat: KaratPurity,
+    val weightGrams: Double,
+    val makingPerGramPkr: Double,
+    val wastagePercent: Float,
+    val craftDetails: String,
+    val stoneAccent: String,
+    val availableSizes: String,
+    val isBridalFeatured: Boolean = false
+) {
+    fun calculatePricing(rates: DailyGoldRates): DesignPriceBreakdown {
+        val ratePerGram = rates.ratePerGram(karat)
+        val goldCost = weightGrams * ratePerGram
+        val wastagePkr = goldCost * (wastagePercent / 100.0)
+        val makingPkr = weightGrams * makingPerGramPkr
+        val totalPkr = (goldCost + wastagePkr + makingPkr).roundToLong().toDouble()
+        return DesignPriceBreakdown(
+            goldCostPkr = goldCost,
+            wastagePkr = wastagePkr,
+            makingPkr = makingPkr,
+            totalPkr = totalPkr
+        )
+    }
+}
+
+data class DesignPriceBreakdown(
+    val goldCostPkr: Double,
+    val wastagePkr: Double,
+    val makingPkr: Double,
+    val totalPkr: Double
+)
+
+data class CalculatorPrefill(
+    val requestId: Long = System.currentTimeMillis(),
+    val title: String,
+    val karat: KaratPurity,
+    val weightGrams: Double,
+    val wastagePercent: Float,
+    val makingPerGramPkr: Double
+)
+
+data class BespokeOrderInquiry(
+    val id: Long = 0L,
+    val designName: String,
+    val sku: String,
+    val karat: KaratPurity,
+    val estimatedTotalPkr: Double,
+    val customerName: String,
+    val customerPhone: String,
+    val preferredCity: PakistanCity,
+    val sizeOrNotes: String,
+    val visitType: String,
+    val createdAtMillis: Long = System.currentTimeMillis()
 )
 
 data class GoldScanResult(
@@ -152,9 +230,10 @@ data class SavedQuote(
 
 enum class AppDestination(val label: String) {
     RATES("Rates"),
+    DESIGNS("Designs"),
     SCANNER("Scanner"),
-    CALCULATOR("Calculator"),
-    FACILITIES("Facilities")
+    CALCULATOR("Calc"),
+    FACILITIES("House")
 }
 
 enum class ThemePreference(val label: String) {

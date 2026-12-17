@@ -87,7 +87,7 @@ fun formatShortTime(millis: Long): String {
 
 fun buildDailyRateShareText(rates: DailyGoldRates): String {
     return buildString {
-        appendLine("HASHMAT JEWELERS - Daily Pakistan Gold Rates")
+        appendLine("HASHMAT ZARGARI HOUSE - Daily Pakistan Gold Rates")
         appendLine("Market: ${rates.city.marketName}")
         appendLine("Updated: ${formatDateTime(rates.updatedAtMillis)}")
         appendLine("--------------------------------")

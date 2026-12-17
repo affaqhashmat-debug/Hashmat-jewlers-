@@ -1,6 +1,6 @@
 {
-  "name": "Hashmat Jewelers",
-  "description": "Hashmat Jewelers: Daily Pakistan PKR gold rates per tola, 24K & 21K gold scanner, karat & making-charges calculator, and purity tools.",
+  "name": "Hashmat Zargari House",
+  "description": "Hashmat Zargari House: Pakistani gold jewelry designs (Bangles, Necklaces, Rings, Earrings), daily PKR rates per tola, 24K & 21K gold scanner, and bespoke bridal calculators.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
